@@ -44,6 +44,34 @@ function stationEdgeIndex(graph: RouteGraph, station: StationData): number {
   return snapToGraph(graph, station.x, station.z).edge;
 }
 
+/**
+ * Points from distance `fromS` along `edge` to the station marker.
+ *
+ * Used when the car is already on the station's own edge and the marker is
+ * ahead of it. Building that leg from the edge's tail (the old behaviour) sent
+ * the car backwards to the start of the street and then all the way forward
+ * again — a 150 m U-turn where a 55 m drive was needed.
+ */
+function legFrom(
+  edge: { p: number[] },
+  fromS: number,
+  stationS: number,
+  stationX: number,
+  stationZ: number
+): number[][] {
+  const out: number[][] = [];
+  let acc = 0;
+  for (let i = 2; i < edge.p.length; i += 2) {
+    const seg = Math.hypot(edge.p[i] - edge.p[i - 2], edge.p[i + 1] - edge.p[i - 1]);
+    acc += seg;
+    if (acc <= fromS + 0.25) continue;
+    out.push([edge.p[i], edge.p[i + 1]]);
+    if (acc >= stationS) break;
+  }
+  out.push([stationX, stationZ]);
+  return out;
+}
+
 /** Points from `fromNode` along `edge` to the station marker (excluding the start node). */
 function legToStation(
   edge: { a: number; b: number; p: number[]; len: number; oneway: boolean },
@@ -131,9 +159,12 @@ export function planToStation(
     const shared = approaches.filter((node) => node === carEdge.a || node === carEdge.b);
     const sameEdge = snap.edge === seIndex;
     if (sameEdge) {
-      // Drive along the road itself. If the marker is behind the car, the
-      // route runs backwards and the controller performs a slow turn-around.
-      const leg = legToStation(se, se.a, stSnap.s, station.x, station.z);
+      // Drive along the road itself. When the marker is ahead of the car on
+      // this edge, the route is the remaining slice of the centreline; the
+      // tail-to-marker leg is only for a marker that is actually behind us.
+      const leg = stSnap.s >= snap.s
+        ? legFrom(se, snap.s, stSnap.s, station.x, station.z)
+        : legToStation(se, se.a, stSnap.s, station.x, station.z);
       const forward = leg.concat();
       const p: number[] = [snap.x, snap.z];
       for (const point of forward) p.push(point[0], point[1]);

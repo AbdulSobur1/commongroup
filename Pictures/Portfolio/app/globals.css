@@ -492,12 +492,17 @@ kbd {
   transition: width .24s ease, height .24s ease;
   animation: fade-in .2s ease-out;
 }
+/* Expanded is a deliberate full-view map state, not a stretched card: it
+   covers the neighbourhood behind it instead of leaving strips of the 3D
+   scene around the edges. */
 .map-panel[data-expanded="true"] {
-  left: clamp(.8rem, 3vw, 2rem);
-  right: clamp(.8rem, 3vw, 2rem);
-  bottom: max(.8rem, env(safe-area-inset-bottom));
+  inset: 0;
+  z-index: 24;
   width: auto;
-  height: min(70svh, 44rem);
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 .map-panel__bar {
   display: flex;
@@ -510,8 +515,10 @@ kbd {
 }
 .map-panel__bar p {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: .4rem;
+  min-width: 0;
   margin: 0;
   color: var(--muted);
   font: 500 .58rem var(--mono);
@@ -532,8 +539,51 @@ kbd {
   font-size: .75rem;
 }
 .map-panel__actions button:hover { background: rgba(238, 242, 236, .14); }
-.map-panel__canvas { flex: 1; min-height: 0; }
-.map-panel__canvas .maplibregl-canvas { outline: none; }
+.map-panel__canvas { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #0c1413; }
+.map-panel__surface {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+}
+.map-panel__surface:active { cursor: grabbing; }
+.map-panel__pick {
+  position: absolute;
+  left: .55rem;
+  bottom: .55rem;
+  width: min(21rem, calc(100% - 1.1rem));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .5rem .55rem;
+  border: 1px solid rgba(216, 248, 81, .38);
+  border-radius: 9px;
+  background: rgba(6, 13, 14, .92);
+  backdrop-filter: blur(8px);
+}
+.map-panel__pick > div:first-child { display: grid; gap: .1rem; min-width: 0; }
+.map-panel__pick strong { font: 600 .74rem var(--sans); color: var(--mist); }
+.map-panel__pick small {
+  overflow: hidden;
+  color: var(--muted);
+  font: 400 .58rem var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-panel__pick-actions { display: flex; flex: none; gap: .25rem; }
+.map-panel__pick-actions button {
+  padding: .3rem .5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--mist);
+  font: 500 .58rem var(--mono);
+}
+.map-panel__pick-actions button:hover { background: rgba(238, 242, 236, .12); }
+.map-panel__pick-actions .map-panel__drive { border-color: rgba(216, 248, 81, .5); color: var(--lime); }
+.map-panel__pick-actions button:disabled { opacity: .4; }
 .map-panel__status {
   position: absolute;
   inset: 2.4rem 0 1.6rem;
@@ -551,23 +601,38 @@ kbd {
 .map-panel__status--error span { max-width: 30ch; }
 .map-panel__status .world-button { margin-top: .4rem; justify-self: center; }
 .map-panel__foot {
-  padding: .35rem .6rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .3rem .45rem .3rem .5rem;
   border-top: 1px solid var(--line);
+  background: rgba(8, 14, 15, .94);
+}
+.map-panel__layers { display: flex; gap: .18rem; }
+.map-panel__layers button {
+  padding: .18rem .34rem;
+  border: 1px solid transparent;
+  border-radius: 5px;
   color: rgba(238, 242, 236, .42);
-  font: 400 .52rem/1.4 var(--mono);
-  white-space: nowrap;
+  font: 500 .5rem var(--mono);
+  letter-spacing: .04em;
+}
+.map-panel__layers button[data-on="true"] { border-color: rgba(190, 205, 192, .26); color: var(--mist); }
+.map-panel__layers button:hover { background: rgba(238, 242, 236, .1); }
+.map-panel__hint {
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+  min-width: 0;
+  margin: 0;
   overflow: hidden;
+  color: rgba(238, 242, 236, .52);
+  font: 400 .52rem/1.4 var(--mono);
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.map-vehicle {
-  display: grid;
-  place-items: center;
-  width: 26px; height: 26px;
-  border-radius: 50%;
-  background: rgba(216, 248, 81, .18);
-  border: 1px solid rgba(216, 248, 81, .65);
-  box-shadow: 0 0 18px rgba(216, 248, 81, .35);
-}
+.map-panel__target { width: 6px; height: 6px; flex: none; border-radius: 50%; }
 .map-vehicle__arrow { color: var(--lime); font-size: 12px; line-height: 1; transform-origin: center; }
 
 /* ------------------------------------------------------------------ */
@@ -689,7 +754,9 @@ kbd {
   .touch { display: flex; }
   .prompt { bottom: calc(6.6rem + env(safe-area-inset-bottom)); font-size: .62rem; }
   .map-panel { bottom: calc(6.6rem + env(safe-area-inset-bottom)); height: min(15rem, 34svh); }
-  .map-panel[data-expanded="true"] { bottom: 0; height: 78svh; border-radius: 0; }
+  .map-panel[data-expanded="true"] { inset: 0; height: auto; padding-bottom: env(safe-area-inset-bottom); border-radius: 0; }
+  .map-panel__pick-actions button { padding: .5rem .7rem; font-size: .64rem; }
+  .map-panel__layers button { padding: .3rem .45rem; font-size: .55rem; }
 }
 
 @media (max-width: 860px) {
@@ -714,9 +781,23 @@ kbd {
   .intro__card h1 { font-size: 2rem; }
   .intro__keys { display: none; }
   .hud-corner { display: none; }
-  .map-panel { left: .6rem; right: .6rem; width: auto; }
+  /* Phone-sized driving minimap: a corner card, not a full-width sheet over
+     the car. The expanded state still uses the whole viewport. */
+  .map-panel {
+    left: auto;
+    right: .6rem;
+    width: min(19rem, calc(100vw - 1.2rem));
+    height: min(13rem, 30svh);
+    bottom: max(4.8rem, calc(env(safe-area-inset-bottom) + 4.8rem));
+  }
+  .map-panel[data-expanded="true"] { width: auto; height: auto; }
+  .map-panel__foot { padding-right: .3rem; }
   .portfolio-list a { grid-template-columns: 2rem minmax(0, 1fr); }
   .portfolio-list a small { display: none; }
+}
+
+@media (max-width: 860px) and (pointer: coarse) {
+  .map-panel { bottom: calc(7.1rem + env(safe-area-inset-bottom)); height: min(12rem, 26svh); }
 }
 
 @media (max-height: 520px) and (pointer: coarse) {
